@@ -1,0 +1,6 @@
+**
+!app.py
+!chat.py
+!web/
+!web/**
+web/sample.wav

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Honest Lens</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header><div class="brand"><span aria-hidden="true">◉</span> Honest Lens</div><button id="new-chat" type="button">New chat</button></header>
+  <main>
+    <h1>What did someone tell you?</h1>
+    <p class="intro">Speak or type what you heard. Honest Lens checks the claims and shows its sources.</p>
+    <section class="panel" aria-label="Research chat">
+      <div class="heading"><h2 id="subject">New conversation</h2><span id="mode">Connecting…</span></div>
+      <div id="mic-monitor" hidden>
+        <span id="mic-label">Recording · Mic level</span>
+        <meter id="mic-level" min="0" max="1" value="0" aria-labelledby="mic-label"></meter>
+      </div>
+      <div id="messages" role="log" aria-label="Chat messages"></div>
+      <div id="confirmation" hidden>
+        <p id="question"></p>
+        <div id="choices" class="actions"></div>
+        <button id="rephrase" type="button">Rephrase my message</button>
+      </div>
+      <button id="retry" type="button" hidden>Retry original question</button>
+      <form id="composer">
+        <label for="message">Your message</label>
+        <textarea id="message" rows="3" maxlength="8000" placeholder="A friend told me…"></textarea>
+        <div class="actions">
+          <button id="send" class="primary" type="submit">Send</button>
+          <button id="record" type="button" aria-label="Record with microphone">🎙 Record</button>
+          <button id="discard" type="button" hidden>Discard recording</button>
+          <button id="sample" type="button" hidden>Try sample message</button>
+        </div>
+        <label id="voice-consent" class="check" hidden><input id="consent" type="checkbox"> Allow OpenAI to process this audio for transcription.</label>
+      </form>
+      <p id="status" role="status"></p>
+    </section>
+  </main>
+</body>
+</html>
