@@ -108,6 +108,11 @@ function appendMessage(role, result) {
   $("messages").scrollTop = $("messages").scrollHeight;
 }
 
+function appendReply(result) {
+  if (result.subject_display) $("subject").textContent = result.subject_display + " · Locked";
+  appendMessage("assistant", result.reply || result);
+}
+
 async function api(action, data = {}) {
   return call("/api/chat", JSON.stringify({ chat, action, ...data }), { "Content-Type": "application/json" });
 }
@@ -194,7 +199,7 @@ function researchOpening() {
     const result = await api("research_opening");
     return () => {
       $("retry").hidden = true;
-      appendMessage("assistant", result.reply || result);
+      appendReply(result);
     };
   }, "Checking your original message…");
 }
@@ -227,7 +232,7 @@ async function processMessage(text) {
   return () => {
     $("message").value = "";
     appendMessage("user", text);
-    if (selected) appendMessage("assistant", result.reply || result);
+    if (selected) appendReply(result);
     else {
       opening = clarification ? opening + "\n\nClarification: " + text : text;
       showProposal(result);

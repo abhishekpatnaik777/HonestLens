@@ -126,6 +126,45 @@ class ChatTests(unittest.TestCase):
         }):
             self.assertEqual(app.propose_subject("My friend told me avocado helps."), ["Avocado"])
 
+    def test_subject_label_keeps_variant_and_drops_surrounding_words(self):
+        message = "I asked about the Hawkins Futura 26 cm frying pan that my friend bought."
+        with patch.object(app, "KEY", "fake"), patch.object(app, "classify", return_value={
+            "subjects": ["about the Hawkins Futura 26 cm frying pan that my friend bought",
+                         "Hawkins Futura 26 cm frying pan"],
+        }):
+            self.assertEqual(app.propose_subject(message), ["Hawkins Futura 26 cm frying pan"])
+
+    def test_subject_label_keeps_words_inside_product_name(self):
+        with patch.object(app, "KEY", "fake"), patch.object(app, "classify", return_value={
+            "subjects": ["the OXO Vegetable Chopper with Easy-Pour Opening", "The Ordinary"],
+        }):
+            self.assertEqual(
+                app.propose_subject("I mentioned the OXO Vegetable Chopper with Easy-Pour Opening and The Ordinary."),
+                ["OXO Vegetable Chopper with Easy-Pour Opening", "The Ordinary"],
+            )
+
+    def test_research_only_refines_display_name_when_spelling_matches_and_cited(self):
+        subject = "OXO Vegetable Chopper with Easy Pour Opening"
+        official = "OXO Vegetable Chopper with Easy-Pour Opening"
+        for name, cited_on_line, expected in (
+            (official, True, official),
+            (official, False, None),
+            (official + " 11122600", True, None),
+            ("OXO Soft Foods Chopper", True, None),
+        ):
+            with self.subTest(name=name, cited_on_line=cited_on_line):
+                line = "Official name: " + name
+                report = {"status": "completed", "output": [{"content": [{
+                    "type": "output_text", "text": line + "\n\nFinding.",
+                    "annotations": [{
+                        "type": "url_citation", "url": "https://www.oxo.com/example",
+                        "start_index": 15 if cited_on_line else len(line) + 2,
+                        "end_index": len(line) if cited_on_line else len(line) + 10,
+                    }],
+                }]}]}
+                with patch.object(app, "openai", return_value=report):
+                    self.assertEqual(app.analyze_live({"subject": subject}).get("subject_display"), expected)
+
     def test_clarification_carries_context_without_search(self):
         self.lock()
         self.scope.return_value = {"kind": "clarify", "request": "Which avocado variety?",
