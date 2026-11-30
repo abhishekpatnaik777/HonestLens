@@ -29,6 +29,7 @@ article :is(ol, ul) { margin: .65rem 0; padding-left: 1.4rem; }
 #question { margin: 0 0 .65rem; }
 label { display: block; font-weight: 650; margin: .75rem 0 .35rem; }
 .check { display: flex; gap: .35rem; font-weight: 400; }
+.voice-notice { margin: .7rem 0 0; color: #45615a; }
 input, textarea, button { font: inherit; }
 input:not([type=checkbox]), textarea { border: 1px solid #9ab2a8; border-radius: .5rem; padding: .6rem; color: inherit; background: white; }
 #choices:not(:empty) { margin-bottom: .65rem; }

@@ -4,6 +4,7 @@ import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Event
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -12,6 +13,7 @@ from uuid import uuid4
 from chat import Chats, SAMPLE, SAMPLE_SUBJECT
 
 KEY = os.getenv("OPENAI_API_KEY", "").strip()
+KEY_REJECTED = Event()
 MODEL = os.getenv("OPENAI_MODEL") or "gpt-5.4-mini"
 WEB = Path(__file__).resolve().parent / "web"
 FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"),
@@ -33,6 +35,14 @@ class ProviderError(Exception):
     pass
 
 
+class LiveAccessError(ProviderError):
+    pass
+
+
+def live_available():
+    return bool(KEY) and not KEY_REJECTED.is_set()
+
+
 def openai(path, body, content_type="application/json", *, stage):
     if isinstance(body, dict):
         body = json.dumps(body).encode()
@@ -43,8 +53,12 @@ def openai(path, body, content_type="application/json", *, stage):
         with urlopen(request, timeout=120) as response:
             return json.load(response)
     except HTTPError as error:
+        if error.code == 401:
+            KEY_REJECTED.set()
+            LOG.warning("%s: OpenAI HTTP 401", stage)
+            error.close()
+            raise LiveAccessError(f"{stage} failed (HTTP 401). OpenAI rejected the site's API key.") from None
         detail = {
-            401: "OpenAI rejected the API key. Check OPENAI_API_KEY.",
             403: "OpenAI denied access. Check the project and key permissions.",
             404: "The OpenAI model or endpoint is unavailable to this project.",
             429: "OpenAI rejected the request due to quota or rate limits. Check API billing or try again shortly.",
@@ -119,7 +133,7 @@ def classify(instructions, data, *, stage):
 
 
 def propose_subject(message):
-    if not KEY:
+    if not live_available():
         return [SAMPLE_SUBJECT] if message == SAMPLE else []
     result = classify(
         'Identify the primary thing the user is investigating. Return JSON {"subjects": '
@@ -226,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/config":
-            self.send(200, {"live": bool(KEY), "sample": SAMPLE})
+            self.send(200, {"live": live_available(), "key_rejected": KEY_REJECTED.is_set(), "sample": SAMPLE})
         elif self.path in FILES:
             name, media = FILES[self.path]
             self.send(200, (WEB / name).read_bytes(), media)
@@ -248,8 +262,12 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError("Input is empty or too large.")
             media = self.headers.get_content_type()
             if audio:
-                if not KEY or self.headers.get("X-Audio-Consent") != "yes":
-                    self.send(403, {"error": "Live mode and audio consent are required."})
+                if not live_available():
+                    self.send(403, {"error": "Voice transcription requires an active OpenAI API key.",
+                                    "live_unavailable": True, "key_rejected": KEY_REJECTED.is_set()})
+                    return
+                if self.headers.get("X-Audio-Consent") != "yes":
+                    self.send(403, {"error": "Audio consent is required."})
                     return
                 result = transcribe(self.rfile.read(size), media)
             else:
@@ -258,10 +276,12 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(size))
                 if not isinstance(data, dict):
                     raise ValueError("Expected a JSON object.")
-                result = CHATS.handle(data, propose_subject, check_scope if KEY else None, analyze_live)
+                result = CHATS.handle(data, propose_subject, check_scope if live_available() else None, analyze_live)
             self.send(200, result)
         except ValueError as exc:
             self.send(400, {"error": str(exc)})
+        except LiveAccessError as exc:
+            self.send(502, {"error": str(exc), "live_unavailable": True, "key_rejected": True})
         except ProviderError as exc:
             self.send(502, {"error": str(exc)})
         except KeyError:

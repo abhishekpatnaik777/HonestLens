@@ -10,8 +10,8 @@
 <body>
   <header><div class="brand"><span aria-hidden="true">◉</span> Honest Lens</div><button id="new-chat" type="button">New chat</button></header>
   <main>
-    <h1>What did someone tell you?</h1>
-    <p class="intro">Speak or type what you heard. Honest Lens checks the claims and shows its sources.</p>
+    <h1>What do you want to verify?</h1>
+    <p class="intro">Speak, type, or paste a claim. In live mode, Honest Lens checks it and shows its sources.</p>
     <section class="panel" aria-label="Research chat">
       <div class="heading"><h2 id="subject">New conversation</h2><span id="mode">Connecting…</span></div>
       <div id="mic-monitor" hidden>
@@ -30,10 +30,15 @@
         <textarea id="message" rows="3" maxlength="8000" placeholder="A friend told me…"></textarea>
         <div class="actions">
           <button id="send" class="primary" type="submit">Send</button>
-          <button id="record" type="button" aria-label="Record with microphone">🎙 Record</button>
+          <button id="record" type="button" aria-label="Record with microphone" aria-describedby="voice-notice">🎙 Record</button>
           <button id="discard" type="button" hidden>Discard recording</button>
           <button id="sample" type="button" hidden>Try sample message</button>
         </div>
+        <p id="voice-notice" class="voice-notice" role="status" hidden>
+          <strong>Voice transcription requires an active OpenAI API key.</strong>
+          <span id="voice-notice-detail"></span>
+          You can still type or dictate into the message box, or try the sample. Live fact-checking is unavailable in Sample mode.
+        </p>
         <label id="voice-consent" class="check" hidden><input id="consent" type="checkbox"> Allow OpenAI to process this audio for transcription.</label>
       </form>
       <p id="status" role="status"></p>

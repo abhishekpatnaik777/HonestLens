@@ -1,5 +1,6 @@
 import unittest
 from io import BytesIO
+from threading import Event
 from urllib.error import HTTPError
 from unittest.mock import Mock, patch
 
@@ -152,9 +153,13 @@ class ChatTests(unittest.TestCase):
     def test_provider_failure_identifies_stage_without_exposing_error_body(self):
         error = HTTPError("https://api.openai.com/v1/audio/transcriptions", 401, "Unauthorized",
                           {}, BytesIO(b"private provider payload"))
-        with patch.object(app, "urlopen", side_effect=error), self.assertLogs(app.LOG) as logs:
-            with self.assertRaises(app.ProviderError) as raised:
+        with (patch.object(app, "KEY", "test-key"), patch.object(app, "KEY_REJECTED", Event()),
+              patch.object(app, "urlopen", side_effect=error), self.assertLogs(app.LOG) as logs):
+            self.assertTrue(app.live_available())
+            with self.assertRaises(app.LiveAccessError) as raised:
                 app.transcribe(b"sample", "audio/webm")
+            self.assertFalse(app.live_available())
+            self.assertEqual(app.propose_subject(SAMPLE), ["Vegetable chopper"])
         self.assertIn("Transcription failed (HTTP 401)", str(raised.exception))
         self.assertNotIn("private provider payload", str(raised.exception))
         self.assertNotIn("private provider payload", str(logs.output))

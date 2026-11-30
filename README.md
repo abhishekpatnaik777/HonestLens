@@ -12,7 +12,7 @@ docker compose up
 
 Open [Honest Lens](http://localhost:3000). The first build downloads the Python base image.
 
-After pulling or editing the source, run `docker compose up --build` to rebuild the image. The current UI starts with **“What did someone tell you?”**
+After pulling or editing the source, run `docker compose up --build` to rebuild the image. The current UI starts with **“What do you want to verify?”**
 
 ## Enable live research and transcription
 

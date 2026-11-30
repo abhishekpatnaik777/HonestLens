@@ -115,8 +115,24 @@ async function api(action, data = {}) {
 async function call(path, body, headers) {
   const response = await fetch(path, { method: "POST", body, headers, signal: controller.signal });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) {
+    if (result.live_unavailable) {
+      showMode({ ...config, live: false, key_rejected: result.key_rejected });
+    }
+    throw new Error(result.error);
+  }
   return result;
+}
+
+function showMode(state) {
+  config = state;
+  $("mode").textContent = state.live ? "Live research" : "Sample mode";
+  $("sample").hidden = state.live || !state.sample;
+  $("voice-notice").hidden = state.live;
+  $("voice-notice-detail").textContent = state.key_rejected
+    ? "OpenAI rejected the site's key. The site owner can replace it in Render."
+    : "The site owner can configure a key in Render.";
+  if (!state.live) $("voice-consent").hidden = true;
 }
 
 function syncControls() {
@@ -301,7 +317,7 @@ $("record").addEventListener("click", () => {
     return;
   }
   if (!config?.live) {
-    status("Set OPENAI_API_KEY to enable microphone transcription. You can type a message or try the sample.");
+    status(config ? "Voice transcription is unavailable in Sample mode." : "The app is still connecting. Try again shortly.");
     return;
   }
   $("voice-consent").hidden = false;
@@ -341,9 +357,10 @@ $("record").addEventListener("click", () => {
           try {
             return await processMessage(text.trim());
           } catch (error) {
-            throw new Error(error.message + " Your transcript is in the message box. Select Send to retry.");
+            const next = config?.live ? "Select Send to retry." : "You can retry when live access is restored.";
+            throw new Error(error.message + " Your transcript is in the message box. " + next);
           }
-        }, "Transcribing your recording…");
+        }, "Transcribing…");
       });
       recorder.start();
       return () => {
@@ -394,6 +411,7 @@ $("new-chat").addEventListener("click", () => {
   $("message").focus();
 });
 $("sample").addEventListener("click", () => {
+  if (subject || awaitingClarification) $("new-chat").click();
   $("message").value = config.sample;
   $("message").focus();
 });
@@ -401,11 +419,7 @@ $("sample").addEventListener("click", () => {
 fetch("/api/config").then((response) => {
   if (!response.ok) throw new Error();
   return response.json();
-}).then((result) => {
-  config = result;
-  $("mode").textContent = config.live ? "Live research" : "Sample mode";
-  $("sample").hidden = config.live;
-}).catch(() => {
+}).then(showMode).catch(() => {
   $("mode").textContent = "Connection unavailable";
   status("Could not connect. Reload the page to try again.");
 });
